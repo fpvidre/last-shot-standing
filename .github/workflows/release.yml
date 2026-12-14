@@ -7,6 +7,13 @@ on:
     branches: [main]
     paths: ['package.json']
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Build just one platform (mac or windows), or leave blank for both'
+        default: ''
+      mac_runner:
+        description: 'Mac runner to use (try macos-15-intel if macos-latest is stuck in the queue)'
+        default: 'macos-latest'
 
 permissions:
   contents: write
@@ -16,17 +23,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+        os: [mac, windows]
+    runs-on: ${{ matrix.os == 'mac' && (inputs.mac_runner || 'macos-latest') || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
+        if: ${{ !inputs.only || inputs.only == matrix.os }}
       - uses: actions/setup-node@v4
+        if: ${{ !inputs.only || inputs.only == matrix.os }}
         with:
           node-version: 20
           cache: npm
       - run: npm ci
+        if: ${{ !inputs.only || inputs.only == matrix.os }}
       - run: npm test
+        if: ${{ !inputs.only || inputs.only == matrix.os }}
       - name: Build and publish
+        if: ${{ !inputs.only || inputs.only == matrix.os }}
         run: npx electron-builder --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
