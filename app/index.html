@@ -77,6 +77,13 @@ input[type=range]{accent-color:var(--mark);width:90px}
 .cell{background:var(--panel);border-radius:3px;padding:6px;cursor:pointer;outline:2px solid transparent;outline-offset:0;display:grid;gap:6px;position:relative;user-select:none}
 .cell.sel{outline-color:var(--mark)}
 .cell[data-f="-1"] .ph img{opacity:.3}
+.cell.chosen{background:color-mix(in srgb,var(--mark) 16%,var(--panel));outline-color:color-mix(in srgb,var(--mark) 55%,transparent)}
+.cell.chosen.sel{outline-color:var(--mark)}
+.cell .chk{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--mark);color:#161818;display:none;place-items:center}
+.cell.chosen .chk{display:grid}
+.remline{font-size:12px;color:var(--muted);margin:8px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.remline[hidden]{display:none}
+.linkbtn{background:none;border:0;padding:0;color:var(--mark);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .ph{aspect-ratio:3/2;background:var(--well);display:grid;place-items:center;overflow:hidden;max-width:100%;position:relative}
 .ph img{width:100%;height:100%;object-fit:contain;display:block}
 .ph .wait{font-family:var(--font-data);font-size:11px;color:var(--dim)}
@@ -395,6 +402,7 @@ body{margin:0}
           <div><b id="tUn">0</b><span>left to flag</span></div>
           <div><b id="tStar">0</b><span>rated</span></div>
         </div>
+        <p class="remline" id="remLine" hidden><span id="remN"></span><button class="linkbtn" id="remBack">Bring them back</button></p>
       </section>
       <section>
         <h2>Keys</h2>
@@ -403,6 +411,10 @@ body{margin:0}
           <kbd data-bind="keep">2</kbd><span>Keep</span>
           <kbd data-bind="reject">1</kbd><span>Reject</span>
           <kbd>U</kbd><span>Clear flag</span>
+          <kbd>Shift click</kbd><span>Select a range</span>
+          <kbd>⌘/Ctrl click</kbd><span>Add to selection</span>
+          <kbd>⌘/Ctrl A</kbd><span>Select all shown</span>
+          <kbd>Delete</kbd><span>Remove from this cull</span>
           <kbd>F</kbd><span>Back to rounds</span>
           <kbd>Shift 1–5</kbd><span>Stars (Shift 0 clears)</span>
           <kbd>Enter</kbd><span>Loupe</span>
@@ -422,6 +434,7 @@ body{margin:0}
       <button class="btn" id="bPick">Keep <kbd data-bind="keep">2</kbd></button>
       <button class="btn rej" id="bRej">Reject <kbd data-bind="reject">1</kbd></button>
       <button class="btn" id="bUn">Clear <kbd>U</kbd></button>
+      <button class="btn" id="bRemove" title="Take the selected frames out of this cull. The files on disk aren’t touched.">Remove <kbd>Delete</kbd></button>
     </div>
     <div class="starbtns" id="starbtns" aria-label="Star rating">
       <button data-s="1" aria-label="1 star">★</button><button data-s="2" aria-label="2 stars">★</button><button data-s="3" aria-label="3 stars">★</button><button data-s="4" aria-label="4 stars">★</button><button data-s="5" aria-label="5 stars">★</button>
@@ -633,6 +646,8 @@ let shootRootAbs='', lastShootSave=null;
 let items=[], view=[], cur=0, mode='grid', filter='all', minStars=0, autoAdv=true, zoomed=false, panX=0, panY=0, sample=true;
 const undo=[];
 let nextId=1;
+let chosen=new Set(), anchor=null; /* frames selected in the grid */
+let gone=[];                       /* frames removed from this cull (files untouched) */
 
 /* ---------- persistence (per browser only) ---------- */
 const SKEY='cullroom:v1';
@@ -656,7 +671,7 @@ function shootSaveData(){
   let session=null;
   if(RD&&RD.card==='resume') session=lastShootSave&&lastShootSave.session||null;
   else if(RD&&RD.sig) session={sig:RD.sig,round:RD.round,i:RD.i,card:RD.card,last:RD.last||null,queue:RD.queue.map(x=>x.key),dec:[...RD.dec].map(([x,v])=>[x.key,v]),total:items.length,savedAt:Date.now()};
-  return {app:'Last Shot Standing',v:1,savedAt:Date.now(),flags,session};
+  return {app:'Last Shot Standing',v:1,savedAt:Date.now(),flags,session,removed:[...new Set([...gone.map(it=>it.key),...((lastShootSave&&lastShootSave.removed)||[]).filter(k=>!items.some(it=>it.key===k))])]};
 }
 function writeShoot(sync){
   if(!window.lss||!window.lss.save||!shootRootAbs) return;
@@ -674,6 +689,11 @@ async function restoreShootSave(){
   lastShootSave=sv;
   if(!sv) { persist(true); return false; }
   for(const it of items){ const fl=sv.flags&&sv.flags[it.key]; if(fl){ it.f=fl.f||0; it.s=fl.s||0; it.userRot=fl.r||0; it.rot=(it.baseRot+it.userRot)%360; } }
+  if(Array.isArray(sv.removed)&&sv.removed.length){
+    const rm=new Set(sv.removed);
+    for(const it of items) if(rm.has(it.key)){ gone.push(it); saved[it.key]={f:it.f,s:it.s,r:it.userRot||0,x:1}; }
+    items=items.filter(it=>!rm.has(it.key)); numberFrames(); computeBursts();
+  }
   rebuild(false);
   const local=findSession(), file=sv.session&&sv.session.queue&&sv.session.queue.length?sv.session:null;
   const pick=file&&local?(local.savedAt>file.savedAt?local:file):(file||local);
@@ -764,10 +784,21 @@ const ORI={1:0,3:180,6:90,8:270};
 
 /* ---------- import ---------- */
 function extOf(n){const i=n.lastIndexOf('.');return i<0?'':n.slice(i+1).toLowerCase()}
-async function addFiles(files){
-  files=files.filter(f=>{const e=extOf(f.name);return (RAW.has(e)||IMG.has(e))&&!f.name.startsWith('._')});
+/* a new folder starts a clean cull: nothing from the last shoot carries over */
+function clearShoot(){
+  if(!sample&&items.length){ if(saveT){clearTimeout(saveT);saveT=0} persist(true); }
+  for(const it of [...items,...gone]){ if(it.url&&it.url.startsWith('blob:')&&!it.sample) URL.revokeObjectURL(it.url); if(it.thumb&&it.thumb.startsWith('blob:')&&!it.sample) URL.revokeObjectURL(it.thumb); }
+  items=[]; gone=[]; view=[]; cur=0; undo.length=0; chosen=new Set(); anchor=null;
+  RD=null; rDirty=false; pool.clear(); loadedId=0; lim.hidden=true;
+  shootRootAbs=''; lastShootSave=null; lastMoves=null; rejQ=Promise.resolve();
+  filter='all'; document.querySelectorAll('#filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==='all'));
+}
+async function addFiles(files,opts){
+  const append=!!(opts&&opts.append);
+  files=files.filter(f=>{const e=extOf(f.name);const rel=f.webkitRelativePath||f._rel||'';return (RAW.has(e)||IMG.has(e))&&!f.name.startsWith('._')&&!/(^|\/)_Rejects\//.test(rel)});
   if(!files.length){toast('No RAW or JPG files found there');return}
   if(sample){ items=[]; sample=false; $('#banner').hidden=true; }
+  else if(!append) clearShoot();
   RD=null; rEl.hidden=false; loadingCard(0,1);
   // when RAW+JPG pairs exist, keep the RAW only
   const rawBase=new Set(files.filter(f=>RAW.has(extOf(f.name))).map(f=>f.name.replace(/\.[^.]+$/,'').toLowerCase()));
@@ -778,8 +809,11 @@ async function addFiles(files){
     if(IMG.has(e)&&rawBase.has(f.name.replace(/\.[^.]+$/,'').toLowerCase())) continue;
     const key=f.name+':'+f.size; if(seen.has(key)) continue; seen.add(key);
     const sv=saved[key]||{};
-    fresh.push({id:nextId++,key,file:f,abs:(window.lss?(f.abs||window.lss.pathFor(f)):''),path:(f.webkitRelativePath||f._rel||f.name),name:f.name,raw:RAW.has(e),f:sv.f||0,s:sv.s||0,userRot:sv.r||0,rot:0,baseRot:0,pw:0,ph:0,thumb:null,url:null,meta:{},time:Infinity,err:null});
+    const it={id:nextId++,key,file:f,abs:(window.lss?(f.abs||window.lss.pathFor(f)):''),path:(f.webkitRelativePath||f._rel||f.name),name:f.name,raw:RAW.has(e),f:sv.f||0,s:sv.s||0,userRot:sv.r||0,rot:0,baseRot:0,pw:0,ph:0,thumb:null,url:null,meta:{},time:Infinity,err:null};
+    if(sv.x){ it.pending=true; gone.push(it); continue; }
+    fresh.push(it);
   }
+  if(!fresh.length&&!items.length){ rEl.hidden=true; toast(`All ${gone.length} frames here were removed from this cull`); rebuild(false); tally(); return }
   fresh.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   items.push(...fresh);
   numberFrames(); rebuild(true);
@@ -823,6 +857,7 @@ async function processItem(it){
       }
       if(p.exif!==null){ const pt=readTiff(dv,p.exif,{}); if(pt[0x112]&&pt[0x112]!==1) hasOwnOri=true; for(const k in pt) if(!(k in tags)) tags[k]=pt[k]; }
       it.baseRot=hasOwnOri?0:(ORI[tags[0x112]]||0);
+      it.pv=[p.start,p.end];
       if(it.file.disk){ it.blob=null; it.url=it.file.slice(p.start,p.end,'image/jpeg').url; }
       else { it.blob=it.file.slice(p.start,p.end,'image/jpeg'); it.url=URL.createObjectURL(it.blob); }
     }else{
@@ -871,13 +906,33 @@ function rotStyle(it){return it.rot?`transform:rotate(${it.rot}deg)`+(it.rot%180
 function cellHTML(it,i){
   const tag=it.f===1?'<span class="tag pick">KEEP</span>':it.f===-1?'<span class="tag rej">REJECT</span>':'';
   const img=it.thumb?`<img src="${it.thumb}" alt="" loading="lazy" style="${rotStyle(it)}">`:`<span class="wait">${it.err||'reading…'}</span>`;
-  return `<div class="cell${i===cur?' sel':''}" data-i="${i}" data-f="${it.f}" tabindex="-1"><div class="ph">${img}${tag}</div><div class="cmeta"><span class="fno">${String(it.no).padStart(4,'0')}</span><span class="fname">${esc(it.name)}</span><span class="stars">${stars(it.s)}</span></div></div>`;
+  const ch=chosen.size>1&&chosen.has(it);
+  return `<div class="cell${i===cur?' sel':''}${ch?' chosen':''}" data-i="${i}" data-f="${it.f}" tabindex="-1"><div class="ph">${img}${tag}<span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div><div class="cmeta"><span class="fno">${String(it.no).padStart(4,'0')}</span><span class="fname">${esc(it.name)}</span><span class="stars">${stars(it.s)}</span></div></div>`;
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function renderGrid(){
   const g=$('#grid');
   if(!view.length){g.innerHTML=`<div class="empty" style="grid-column:1/-1"><div><b>${items.length?'Nothing matches this filter':'No frames yet'}</b><p>${items.length?'Switch to All or lower the rating filter to see more frames.':'Choose Import folder, or drop a card’s DCIM folder anywhere on this page.'}</p></div></div>`;return}
   g.innerHTML=view.map(cellHTML).join('');
+  paintChosen();
+}
+/* ---------- selection (grid) ---------- */
+function selected(){ if(chosen.size>1){ const s=view.filter(it=>chosen.has(it)); if(s.length) return s; } return view[cur]?[view[cur]]:[] }
+function selectOnly(it){ chosen=it?new Set([it]):new Set(); anchor=it||null; }
+function paintChosen(){
+  const multi=chosen.size>1, kids=$('#grid').children;
+  for(let i=0;i<kids.length;i++){ const c=kids[i]; if(c.classList.contains('cell')) c.classList.toggle('chosen',multi&&chosen.has(view[i])); }
+  const n=selected().length, b=$('#bRemove');
+  b.firstChild.textContent=n>1?`Remove ${n} `:'Remove ';
+  b.disabled=!n||sample;
+  if(multi) msg(`${n} selected. Keep, reject, star or remove them together. Esc clears.`);
+}
+function selectRange(i,add){
+  const a=anchor&&view.indexOf(anchor)>=0?view.indexOf(anchor):cur;
+  const lo=Math.min(a,i), hi=Math.max(a,i);
+  if(!add) chosen=new Set();
+  for(let k=lo;k<=hi;k++) chosen.add(view[k]);
+  if(!anchor) anchor=view[a];
 }
 function renderStrip(){
   if(mode!=='loupe') return;
@@ -901,6 +956,7 @@ function tally(){
   $('#count').textContent=`${items.length.toLocaleString()} frames`;
   $('#nAll').textContent=items.length; $('#nPick').textContent=p; $('#nUn').textContent=u; $('#nRej').textContent=r;
   $('#tPick').textContent=p; $('#tRej').textContent=r; $('#tUn').textContent=u; $('#tStar').textContent=s;
+  $('#remLine').hidden=!gone.length; if(gone.length) $('#remN').textContent=`${gone.length} frame${gone.length===1?'':'s'} removed from this cull.`;
 }
 function fmtExp(m){
   if(m.expPair){const [a,d]=m.expPair; if(a&&d){const v=a/d; return v>=1?`${+v.toFixed(1)}s`:`1/${Math.round(d/a)}`}}
@@ -1011,15 +1067,30 @@ function setMode(m){
   if(m==='loupe'){renderStrip()}
   showCurrent();
 }
-function move(d){if(!view.length)return;const n=Math.max(0,Math.min(view.length-1,cur+d));if(n!==cur){cur=n;showCurrent()}}
+function move(d,ext){
+  if(!view.length)return;const n=Math.max(0,Math.min(view.length-1,cur+d));
+  if(ext){ if(!anchor||!chosen.has(anchor)) {anchor=view[cur]; chosen=new Set([anchor])} selectRange(n,false); }
+  else selectOnly(view[n]);
+  if(n!==cur){cur=n;showCurrent()}
+  paintChosen();
+}
 function apply(change){
   const it=view[cur]; if(!it) return;
+  const many=selected();
+  if(many.length>1&&(('f' in change)||('s' in change))){
+    undo.push({batch:many.map(x=>({it:x,f:x.f,s:x.s,userRot:x.userRot}))}); if(undo.length>200) undo.shift();
+    for(const x of many){ if('f' in change&&change.f!==x.f) rDirty=true; Object.assign(x,change); }
+    persist(); syncRejectsSoon(); rebuild(false);
+    const what='f' in change?(change.f===1?'Kept':change.f===-1?'Rejected':'Cleared'):(change.s?`Rated ${change.s}★`:'Cleared stars on');
+    msg(`${what} ${many.length} frames. ⌘/Ctrl Z undoes.`);
+    return;
+  }
   undo.push({it,f:it.f,s:it.s,userRot:it.userRot}); if(undo.length>200) undo.shift();
   const flagOrRate=('f' in change)||('s' in change);
   if('f' in change&&change.f!==it.f) rDirty=true;
   Object.assign(it,change);
   it.rot=(it.baseRot+it.userRot)%360;
-  persist();
+  persist(); if('f' in change) syncRejectsSoon();
   if(!passes(it)){ // item leaves the current view; the next frame slides into place
     const idx=cur; view=items.filter(passes); cur=Math.min(idx,view.length-1); renderGrid(); renderStrip(); tally(); showCurrent(); return;
   }
@@ -1031,10 +1102,67 @@ function rotate(dir){const it=view[cur];if(!it)return;apply({userRot:((it.userRo
 function doUndo(){
   const u=undo.pop(); if(!u) return;
   rDirty=true;
+  if(u.removed){ restoreRemoved(u.removed); return }
+  if(u.batch){
+    for(const b of u.batch){ Object.assign(b.it,{f:b.f,s:b.s,userRot:b.userRot}); b.it.rot=(b.it.baseRot+b.it.userRot)%360; }
+    persist(); syncRejectsSoon(); rebuild(false); msg(`Undid the change to ${u.batch.length} frames`); return;
+  }
   Object.assign(u.it,{f:u.f,s:u.s,userRot:u.userRot}); u.it.rot=(u.it.baseRot+u.it.userRot)%360; persist();
-  rebuild(false,u.it); const k=view.indexOf(u.it); if(k>=0){cur=k;showCurrent()} msg('Undid last change');
+  syncRejectsSoon();
+  rebuild(false,u.it); const k=view.indexOf(u.it); if(k>=0){cur=k;selectOnly(u.it);showCurrent();paintChosen()} msg('Undid last change');
 }
-function setFilter(f){filter=f;document.querySelectorAll('#filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));rebuild(true)}
+/* removing frames: they leave this cull (and stay out when the shoot is reopened). Files on disk are never touched. */
+const byTime=(a,b)=>(a.time-b.time)||a.name.localeCompare(b.name,undefined,{numeric:true});
+function removeFrames(list){
+  list=list.filter(it=>it&&!it.sample);
+  if(!list.length){ if(sample) toast('Sample frames can’t be removed'); return }
+  const set=new Set(list);
+  const last=Math.max(...list.map(it=>view.indexOf(it)));
+  let land=null;
+  for(let k=last+1;k<view.length;k++) if(!set.has(view[k])){land=view[k];break}
+  if(!land) for(let k=last;k>=0;k--) if(!set.has(view[k])){land=view[k];break}
+  items=items.filter(it=>!set.has(it));
+  for(const it of list){ gone.push(it); saved[it.key]={f:it.f,s:it.s,r:it.userRot||0,x:1}; }
+  dropFromRounds(set);
+  undo.push({removed:list}); if(undo.length>200) undo.shift();
+  view=items.filter(passes); cur=land?Math.max(0,view.indexOf(land)):0; selectOnly(view[cur]);
+  renderGrid(); renderStrip(); tally(); showCurrent();
+  persist(true);
+  const n=list.length;
+  msg(`Removed ${n} frame${n===1?'':'s'} from this cull. The file${n===1?' is':'s are'} still on disk. ⌘/Ctrl Z brings ${n===1?'it':'them'} back.`);
+  toast(`Removed ${n} frame${n===1?'':'s'}`);
+}
+function dropFromRounds(set){
+  if(!RD) return;
+  const before=RD.queue.slice(0,RD.i).filter(it=>set.has(it)).length;
+  RD.queue=RD.queue.filter(it=>!set.has(it));
+  RD.i=Math.max(0,Math.min(RD.i-before,RD.queue.length-1));
+  for(const it of set) RD.dec.delete(it);
+  RD.prev=null; RD.hist=[];
+  const old=RD.sig; if(old){ RD.sig=shootSig(items); if(old!==RD.sig) dropSession(old); }
+  if(!RD.queue.length) RD=null;
+  rDirty=true;
+}
+async function restoreRemoved(list){
+  const set=new Set(list); if(!set.size) return;
+  gone=gone.filter(it=>!set.has(it));
+  for(const it of list){ const sv=saved[it.key]; if(sv) delete sv.x; }
+  const need=list.filter(it=>it.pending);
+  if(need.length){
+    let done=0; progress(0,need.length); const q=need.slice();
+    const worker=async()=>{ while(q.length){ const it=q.shift(); delete it.pending; await processItem(it); progress(++done,need.length); } };
+    await Promise.all([worker(),worker(),worker()]);
+  }
+  items.push(...list); items.sort(byTime); numberFrames(); computeBursts();
+  rDirty=true; persist(true);
+  const first=list.slice().sort(byTime)[0];
+  rebuild(false,first); const k=view.indexOf(first); if(k>=0){cur=k;showCurrent()}
+  chosen=new Set(list.filter(it=>view.includes(it))); anchor=first; paintChosen();
+  msg(`Brought back ${list.length} frame${list.length===1?'':'s'}.`);
+}
+$('#remBack').onclick=()=>restoreRemoved([...gone]);
+$('#bRemove').onclick=()=>removeFrames(selected());
+function setFilter(f){filter=f;selectOnly(null);document.querySelectorAll('#filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));rebuild(true)}
 function gridCols(){const t=getComputedStyle($('#grid')).gridTemplateColumns;return Math.max(1,t.split(' ').filter(Boolean).length)}
 
 document.addEventListener('keydown',e=>{
@@ -1045,16 +1173,19 @@ document.addEventListener('keydown',e=>{
   if(!sortSheet.hidden){if(e.key==='Escape'){e.preventDefault();closeSort()}return}
   if(!rEl.hidden){roundsKey(e);return}
   if(mod&&k.toLowerCase()==='z'){e.preventDefault();doUndo();return}
+  if(mod&&k.toLowerCase()==='a'){e.preventDefault();if(view.length){chosen=new Set(view);anchor=view[0];paintChosen()}return}
+  if((k==='Delete'||k==='Backspace')&&!mod&&!e.altKey){e.preventDefault();removeFrames(selected());return}
+  if(k==='Escape'&&chosen.size>1){e.preventDefault();selectOnly(view[cur]);paintChosen();msg('Selection cleared');return}
   if(mod||e.altKey) return;
   if(e.shiftKey&&/^Digit[0-5]$/.test(e.code)){e.preventDefault();apply({s:+e.code.slice(5)});return}
   if(isBind(e,'keep')){e.preventDefault();apply({f:1});return}
   if(isBind(e,'reject')){e.preventDefault();apply({f:-1});return}
   let h=true;
   switch(k){
-    case 'ArrowRight': move(1); break;
-    case 'ArrowLeft': move(-1); break;
-    case 'ArrowDown': move(mode==='grid'?gridCols():1); break;
-    case 'ArrowUp': move(mode==='grid'?-gridCols():-1); break;
+    case 'ArrowRight': move(1,e.shiftKey); break;
+    case 'ArrowLeft': move(-1,e.shiftKey); break;
+    case 'ArrowDown': move(mode==='grid'?gridCols():1,e.shiftKey); break;
+    case 'ArrowUp': move(mode==='grid'?-gridCols():-1,e.shiftKey); break;
     case 'Home': cur=0; showCurrent(); break;
     case 'End': cur=view.length-1; showCurrent(); break;
     case 'p': case 'P': apply({f:1}); break;
@@ -1074,7 +1205,15 @@ document.addEventListener('keydown',e=>{
   }
   if(h) e.preventDefault();
 });
-$('#grid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;cur=+c.dataset.i;showCurrent()});
+$('#grid').addEventListener('mousedown',e=>{if(e.shiftKey)e.preventDefault()});
+$('#grid').addEventListener('click',e=>{
+  const c=e.target.closest('.cell');if(!c)return;
+  const i=+c.dataset.i, it=view[i], add=e.metaKey||e.ctrlKey;
+  if(e.shiftKey) selectRange(i,add);
+  else if(add){ if(chosen.size<1&&view[cur]) chosen.add(view[cur]); if(chosen.has(it)&&chosen.size>1) chosen.delete(it); else chosen.add(it); anchor=it; }
+  else selectOnly(it);
+  cur=i; showCurrent(); paintChosen();
+});
 $('#grid').addEventListener('dblclick',e=>{const c=e.target.closest('.cell');if(!c)return;cur=+c.dataset.i;setMode('loupe')});
 $('#strip').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;showCurrent()});
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFilter(b.dataset.f)});
@@ -1089,7 +1228,7 @@ const info=$('#info');
 function toggleInfo(){ if(matchMedia('(max-width:900px)').matches) info.classList.toggle('open'); else info.classList.toggle('closed'); setTimeout(layout,0) }
 $('#infoBtn').onclick=toggleInfo;
 $('#pickDir').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
-$('#pickFiles').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+$('#pickFiles').onchange=e=>{addFiles([...e.target.files],{append:true});e.target.value=''};
 
 $('#bCopy').onclick=()=>{
   if(!view.length){toast('Nothing to copy in this view');return}
@@ -1217,12 +1356,12 @@ function roundCard(kind){
   }else if(kind==='between'){
     const s=RD.last||{k:n,r:0,u:0};
     h=`Round ${RD.round-1} done`;
-    p=`Kept ${s.k}, rejected ${s.r}${s.auto?` (${s.auto} skipped, so rejected automatically)`:''}${s.u?`, skipped ${s.u}`:''}. Round ${RD.round} has ${n} frame${n===1?'':'s'}.`;
+    p=`Kept ${s.k}, rejected ${s.r}${s.auto?` (${s.auto} skipped, so rejected automatically)`:''}${s.u?`, skipped ${s.u}`:''}.${DESK&&!sample&&s.r?` ${s.r===1?'The reject is':'The rejects are'} now in the _Rejects folder.`:''} Round ${RD.round} has ${n} frame${n===1?'':'s'}.`;
     b=`<button class="btn primary big" data-a="go">Start round ${RD.round} <kbd>Enter</kbd></button><button class="btn big" data-a="undo">Undo last <kbd>⌫</kbd></button><button class="btn big" data-a="exit">Stop here</button>`;
   }else if(kind==='done'){
     eyebrow='Cull complete';
     h=`${n} keeper${n===1?'':'s'}`;
-    p=`Round ${RD.round} went by with no rejects, so these are your selects.${sample?'':(window.lss?' Sort the folder to move the rejects out of your shoot folder.':' Make a sorting file to move the rejects out of your shoot folder.')}`;
+    p=`Round ${RD.round} went by with no rejects, so these are your selects.${sample?'':(window.lss?' Your rejects were moved into the _Rejects folder as each round finished. Sort the folder if you also want the keepers in a Selects folder.':' Make a sorting file to move the rejects out of your shoot folder.')}`;
     b=`<button class="btn primary big" data-a="grid">See keepers <kbd>Enter</kbd></button>${sample?'':`<button class="btn big" data-a="sort">${window.lss?'Sort the folder':'Make sorting file'}</button>`}<button class="btn big" data-a="again">Go around again</button><button class="btn big" data-a="undo">Undo last <kbd>⌫</kbd></button>`;
   }else{
     h='Nothing left';
@@ -1242,7 +1381,7 @@ function cardAction(a){
     if(RD.was==='done'||RD.was==='between'||RD.was==='none'){roundCard(RD.was);return}
     closeCard();showR();persist();
   }
-  else if(a==='over'){dropSession(RD.sig);for(const it of items)it.f=0;persist();startRounds()}
+  else if(a==='over'){dropSession(RD.sig);for(const it of items)it.f=0;persist();syncRejects();startRounds()}
   else if(a==='cont'){rDirty=false;RD.card=null;openRounds()}
   else if(a==='restart'){startRounds()}
   else if(a==='exit') exitRounds();
@@ -1252,8 +1391,8 @@ function cardAction(a){
   else if(a==='undo'){
     const auto=RD.prev&&RD.prev.auto&&RD.prev.auto.length?RD.prev.auto:null;
     if(RD.prev){Object.assign(RD,RD.prev);RD.prev=null}
-    if(auto){ for(const x of auto){ x.it.f=x.f; RD.dec.delete(x.it); } RD.auto=null; persist(); closeCard(); showR(); toast(`Undid ${auto.length} automatic reject${auto.length===1?'':'s'}`); return }
-    closeCard(); rUndo();
+    if(auto){ for(const x of auto){ x.it.f=x.f; RD.dec.delete(x.it); } RD.auto=null; persist(); syncRejects(); closeCard(); showR(); toast(`Undid ${auto.length} automatic reject${auto.length===1?'':'s'}`); return }
+    closeCard(); rUndo(); syncRejectsSoon();
   }
 }
 function endRound(){
@@ -1262,6 +1401,7 @@ function endRound(){
   const s=roundStats(); s.auto=auto.length;
   const nextQ=RD.queue.filter(it=>RD.dec.get(it)!==-1);
   RD.prev={queue:RD.queue,dec:RD.dec,hist:RD.hist,round:RD.round,i:RD.i,side:RD.side,auto};
+  syncRejects();
   if(!nextQ.length){roundCard('none');return}
   if(s.r===0&&s.u===0){roundCard('done');return}
   RD.last=s; RD.round++; RD.queue=nextQ; RD.dec=new Map(); RD.hist=[]; RD.i=0; RD.side='L';
@@ -1525,21 +1665,57 @@ function deskRoot(set){
   if(rel.includes('/')&&abs.endsWith(relN)) return abs.slice(0,abs.length-relN.length)+rel.split('/')[0];
   return abs.slice(0,abs.lastIndexOf(sep));
 }
+/* rejects move into _Rejects as each round finishes (desktop app); un-rejecting one moves it back */
+let rejQ=Promise.resolve(), rejT=0;
+function syncRejectsSoon(){ if(!DESK) return; clearTimeout(rejT); rejT=setTimeout(syncRejects,700) }
+function syncRejects(){ if(!DESK||sample) return rejQ; clearTimeout(rejT); rejQ=rejQ.then(doSyncRejects).catch(err=>toast('Couldn’t move rejects: '+(err&&err.message||'unknown error'))); return rejQ }
+function relocate(it,to){
+  const root=shootRootAbs, sep=to.includes('\\')?'\\':'/', rootName=root.split(/[\\/]/).pop();
+  const rel=to.startsWith(root+sep)?to.slice(root.length+1).split(sep).join('/'):it.name;
+  const size=it.file.size;
+  it.abs=to; it.path=rootName+'/'+rel;
+  it.file=new DiskFile({abs:to,name:it.name,size,rel},rootName);
+  it.blob=null;
+  if(it.raw){ if(it.pv) it.url=it.file.slice(it.pv[0],it.pv[1],'image/jpeg').url; }
+  else { const ext=extOf(it.name); it.url=it.file.url(null,null,ext==='png'?'image/png':ext==='webp'?'image/webp':ext==='heic'||ext==='heif'?'image/heic':'image/jpeg'); }
+  pool.delete(it.id); if(loadedId===it.id) loadedId=0;
+}
+async function doSyncRejects(){
+  const root=shootRootAbs; if(!root||!window.lss.sort) return;
+  const out=items.filter(it=>it.abs&&it.f===-1&&!it.mv&&!it.err&&it.file);
+  const back=items.filter(it=>it.mv&&it.f!==-1);
+  let moved=0, returned=0;
+  if(out.length){
+    const res=await window.lss.sort({files:out.map(it=>({path:it.abs,size:it.file.size})),root,destName:'_Rejects'});
+    const byPath=new Map(out.map(it=>[it.abs,it]));
+    for(const r of res.files||[]){ const it=byPath.get(r.path); if(!it||!r.to) continue; it.home=it.abs; it.mv=r.moves; relocate(it,r.to); moved++; }
+  }
+  for(const it of back){
+    const r=await window.lss.unsort(it.mv); const home=it.home; it.mv=null; it.home=null;
+    if(r&&r.restored){ relocate(it,home); returned++; }
+  }
+  if(moved||returned){
+    persist();
+    toast([moved?`Moved ${moved} reject${moved===1?'':'s'} into _Rejects`:'',returned?`moved ${returned} back out`:''].filter(Boolean).join(', ').replace(/^m/,'M'));
+  }
+}
 async function deskSort(){
   const {mode}=sortOpts(), all=sortSet(mode), set=all.filter(i=>i.abs);
   if(!set.length){toast('Import the shoot again so the app knows where its files are');return}
   const dest=mode==='keep'?'Selects':'_Rejects';
   $('#sortSave').disabled=true; $('#sortSave').textContent='Moving files…';
   let res;
-  try{ res=await window.lss.sort({files:set.map(i=>({path:i.abs,size:i.file.size})),root:deskRoot(set),destName:dest}) }
+  try{ await rejQ; res=await window.lss.sort({files:set.map(i=>({path:i.abs,size:i.file.size})),root:shootRootAbs||deskRoot(set),destName:dest}) }
   catch(err){ $('#sortSave').disabled=false; updateSort(); toast('Couldn’t move the files: '+(err&&err.message||'unknown error')); return }
   lastMoves=res.moves;
+  const byPath=new Map(set.map(it=>[it.abs,it])), relocated=[];
+  if(shootRootAbs) for(const r of res.files||[]){ const it=byPath.get(r.path); if(!it||!r.to) continue; relocated.push([it,it.abs]); if(dest==='_Rejects'){it.home=it.abs;it.mv=r.moves} relocate(it,r.to); }
   const left=res.missing+(all.length-set.length);
   const box=$('#sortResult'); box.hidden=false;
   box.innerHTML=`<p>Moved <b>${res.frames}</b> frame${res.frames===1?'':'s'} into <b>${esc(dest)}</b> (${res.moved} file${res.moved===1?'':'s'}, counting matching .JPG and .XMP files).</p>${left?`<p>${left} frame${left===1?' was':'s were'} left alone because ${left===1?'it wasn’t':'they weren’t'} found or had changed.</p>`:''}<div class="rbtns">${res.moved?'<button class="btn" id="deskShow">Show '+esc(dest)+'</button><button class="btn" id="deskUndo">Put them back</button>':''}</div>`;
   if(res.moved){
     $('#deskShow').onclick=()=>window.lss.reveal(res.dest);
-    $('#deskUndo').onclick=async()=>{ const r=await window.lss.unsort(lastMoves); lastMoves=null; box.innerHTML=`<p>Put back ${r.restored} file${r.restored===1?'':'s'}. Your folder is the way it was.</p>`; updateSort(); };
+    $('#deskUndo').onclick=async()=>{ const r=await window.lss.unsort(lastMoves); lastMoves=null; for(const [it,from] of relocated){ it.mv=null; it.home=null; relocate(it,from); } box.innerHTML=`<p>Put back ${r.restored} file${r.restored===1?'':'s'}. Your folder is the way it was.</p>`; updateSort(); };
   }
   $('#sortSave').textContent='Done'; $('#sortSave').disabled=true;
 }

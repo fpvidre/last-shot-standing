@@ -27,12 +27,13 @@ async function moveOne(from, to) {
 
 /**
  * @param {{files: {path: string, size: number}[], root: string, destName: string}} job
- * @returns {Promise<{frames:number, moved:number, missing:number, dest:string, moves:{from:string,to:string}[]}>}
+ * @returns {Promise<{frames:number, moved:number, missing:number, dest:string, moves:{from:string,to:string}[], files:{path:string,to:string|null,moves:{from:string,to:string}[]}[]}>}
  */
 async function sortFiles({ files, root, destName }) {
   const dest = path.join(root, destName);
   await fs.mkdir(dest, { recursive: true });
   const moves = [];
+  const perFile = [];
   let frames = 0, missing = 0;
   for (const f of files) {
     let st;
@@ -43,16 +44,20 @@ async function sortFiles({ files, root, destName }) {
     const fileName = path.basename(f.path);
     const stem = path.parse(fileName).name;
     const siblings = (await fs.readdir(dir)).filter((n) => path.parse(n).name === stem || n.startsWith(fileName + '.'));
+    const own = [];
     for (const n of siblings) {
       const from = path.join(dir, n);
       if (path.resolve(path.dirname(from)) === path.resolve(dest)) continue;
       const to = await uniqueTarget(dest, n);
       await moveOne(from, to);
       moves.push({ from, to });
+      own.push({ from, to });
     }
+    const main = own.find((m) => m.from === f.path);
+    perFile.push({ path: f.path, to: main ? main.to : null, moves: own });
   }
   if (!moves.length) { try { await fs.rmdir(dest); } catch {} }
-  return { frames, moved: moves.length, missing, dest, moves };
+  return { frames, moved: moves.length, missing, dest, moves, files: perFile };
 }
 
 /** Puts files back where they came from. */
