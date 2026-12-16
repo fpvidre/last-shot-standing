@@ -101,6 +101,65 @@ ipcMain.handle('lss:last-shoot', async () => {
   const files = await walkShoot(root);
   return files.length ? { root, name: path.basename(root), files } : null;
 });
+// Projects: one entry per shoot folder the user has started culling (shown on the home page).
+const projectsPath = () => path.join(app.getPath('userData'), 'projects.json');
+function readProjects() { try { const p = JSON.parse(fs.readFileSync(projectsPath(), 'utf8')); return Array.isArray(p) ? p : []; } catch { return []; } }
+function writeProjects(list) { try { writeAtomicSync(projectsPath(), JSON.stringify(list)); } catch {} }
+const findProject = (list, root) => list.find((p) => p.root === path.resolve(root));
+ipcMain.handle('lss:projects', async () => {
+  if (!fs.existsSync(projectsPath())) {
+    // first launch of 1.0.8: carry over the shoot the app used to reopen
+    const seed = [];
+    const last = readState().lastRoot;
+    if (last) {
+      try {
+        const sv = await readSave(last);
+        const ses = sv && sv.session;
+        if (ses) seed.push({ root: path.resolve(last), name: path.basename(last), created: Date.now(), opened: Date.now(), updated: sv.savedAt || Date.now(),
+          progress: { round: ses.round || 1, at: (ses.dec || []).length, of: (ses.queue || []).length, done: ses.card === 'done', frames: ses.total || 0 } });
+      } catch {}
+    }
+    writeProjects(seed);
+  }
+  const list = readProjects();
+  for (const p of list) { try { p.missing = !(await fsp.stat(p.root)).isDirectory(); } catch { p.missing = true; } }
+  return list;
+});
+ipcMain.handle('lss:project-save', (_e, info) => {
+  if (!info || typeof info.root !== 'string' || !allowed(info.root)) return false;
+  const list = readProjects();
+  const root = path.resolve(info.root);
+  let p = findProject(list, root);
+  if (!p) { p = { root, name: path.basename(root), created: Date.now(), opened: Date.now() }; list.push(p); }
+  if (info.progress && typeof info.progress === 'object') {
+    const g = info.progress;
+    p.progress = { round: +g.round || 1, at: +g.at || 0, of: +g.of || 0, done: !!g.done, frames: +g.frames || 0 };
+    if (g.done && !p.finished) p.finished = Date.now();
+    if (!g.done) delete p.finished;
+  }
+  if (typeof info.cover === 'string' && info.cover.startsWith('data:image/jpeg') && info.cover.length < 200000) p.cover = info.cover;
+  if (info.opened) p.opened = Date.now();
+  p.updated = Date.now();
+  writeProjects(list);
+  return true;
+});
+ipcMain.handle('lss:project-archive', (_e, { root, archived }) => {
+  const list = readProjects(); const p = typeof root === 'string' && findProject(list, root);
+  if (!p) return false;
+  p.archived = !!archived; writeProjects(list); return true;
+});
+ipcMain.handle('lss:project-forget', (_e, root) => {
+  const list = readProjects(); const r = typeof root === 'string' ? path.resolve(root) : '';
+  writeProjects(list.filter((p) => p.root !== r)); return true;
+});
+ipcMain.handle('lss:open-shoot', async (_e, root) => {
+  if (typeof root !== 'string' || !findProject(readProjects(), root)) return null;
+  try { if (!(await fsp.stat(root)).isDirectory()) return null; } catch { return null; }
+  roots.add(path.resolve(root));
+  const files = await walkShoot(root);
+  return { root, name: path.basename(root), files };
+});
+ipcMain.on('lss:version', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.handle('lss:load-save', (_e, root) => (typeof root === 'string' && allowed(root) ? readSave(root) : null));
 ipcMain.handle('lss:save', async (_e, { root, data }) => {
   if (typeof root !== 'string' || typeof data !== 'string' || !allowed(root)) return false;

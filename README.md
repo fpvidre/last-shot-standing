@@ -4,7 +4,7 @@
 
 Last Shot Standing is a free photo culling app for Mac and Windows. Import a folder of RAWs, then go through the shoot full screen: press **2** to keep a frame and **1** to reject it. Keepers come back in the next round, and it keeps going around until a round goes by with no rejects. Those are your selects.
 
-Rejects move into a `_Rejects` folder inside your shoot as each round finishes, and un-rejecting a frame moves it back. Nothing is ever deleted. Select frames in the grid (Shift-click for a range) to keep, reject or remove them from the cull together.
+A home page lists every shoot you have started culling, with its progress, and finished ones can be tucked into a Completed list. Rejects move into a `_Rejects` folder inside your shoot as each round finishes, and un-rejecting a frame moves it back. Nothing is ever deleted. Select frames in the grid (Shift-click for a range) to keep, reject or remove them from the cull together.
 
 ## Download
 

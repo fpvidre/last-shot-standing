@@ -83,6 +83,56 @@ input[type=range]{accent-color:var(--mark);width:90px}
 .cell.chosen .chk{display:grid}
 .remline{font-size:12px;color:var(--muted);margin:8px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .remline[hidden]{display:none}
+.ver{font-family:var(--font-data);font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.homebtn{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;margin-right:2px;align-self:center}
+.homebtn[hidden]{display:none}
+.home{position:fixed;inset:0;z-index:18;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;overflow:auto}
+.home[hidden]{display:none}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px max(24px,env(safe-area-inset-right,0px)) 16px max(24px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:1}
+.hbrand{display:flex;align-items:center;gap:12px;font-family:var(--font-display);font-weight:800;font-size:17px;letter-spacing:-.01em}
+.hlogo{width:32px;height:32px;border-radius:8px;background:#f2f2ef;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px;box-sizing:border-box}
+.hlogo i{background:#161818;border-radius:2px}.hlogo i:nth-child(2),.hlogo i:nth-child(3){opacity:.35}.hlogo i:nth-child(4){background:var(--mark);box-shadow:0 0 0 1.5px #161818}
+.hnew{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;font-size:14px}
+.hmain{flex:1;width:100%;max-width:1360px;margin:0 auto;box-sizing:border-box;padding:30px 24px 24px;display:flex;flex-direction:column;gap:26px}
+.htitle{display:flex;align-items:baseline;gap:10px}
+.htitle h2{margin:0;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:-.01em}
+.htitle span{color:var(--muted);font-size:13px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+.pcard{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:border-color 150ms var(--ease-out)}
+.pcover{display:block;width:100%;height:150px;border:0;padding:0;background:var(--well) center/100% 100% no-repeat;cursor:pointer}
+.pcover.blank{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.pcover.blank i{background:#333a3b}.pcover.blank i:nth-child(2){background:#3d3a36}
+.parch{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:8px;border:0;background:rgba(22,24,24,.72);color:var(--fg);display:grid;place-items:center;cursor:pointer}
+.pbody{padding:16px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.pname{font-family:var(--font-display);font-weight:700;font-size:16px;overflow-wrap:anywhere}
+.ppath{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pline{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.pline b{color:var(--mark);font-family:var(--font-display);font-weight:700}
+.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--mark);border-radius:3px}
+.pfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pfoot span{color:var(--muted);font-size:12px}
+.pfoot .btn{height:32px;padding:0 14px;font-size:12px}
+.pcard.missing .pcover{opacity:.4}
+.hempty{border:1px dashed var(--line);border-radius:12px;padding:48px 24px;text-align:center;display:grid;gap:10px;justify-items:center;color:var(--muted)}
+.hempty[hidden]{display:none}
+.hempty b{color:var(--fg);font-family:var(--font-display);font-size:18px}
+.hempty p{margin:0;max-width:420px;line-height:1.5}
+.hdone{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.hdone[hidden]{display:none}
+.hdtog{width:100%;display:flex;align-items:center;gap:10px;padding:14px 18px;border:0;border-radius:12px;background:transparent;color:var(--fg);text-align:left;cursor:pointer;font:inherit}
+.hdtog svg{transition:transform 200ms var(--ease-out)}
+.hdtog[aria-expanded="true"] svg{transform:rotate(90deg)}
+.hdtog b{font-family:var(--font-display);font-weight:700;font-size:15px}
+.hdtog span{color:var(--muted);font-size:13px}
+.drow{display:flex;align-items:center;gap:14px;padding:10px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.dthumb{width:54px;height:36px;border-radius:5px;background:var(--well) center/cover no-repeat;flex:none}
+.dtext{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dtext b{font-weight:500;font-size:14px}
+.dtext span{color:var(--muted);font-size:12px}
+.drow .btn{height:32px;padding:0 12px;font-size:12.5px}
+.hfoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 24px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px}
+@media (hover:hover) and (pointer:fine){.pcard:hover{border-color:#4a4a4a}.parch:hover{background:rgba(22,24,24,.92)}.hdtog:hover{background:#262626}}
 .linkbtn{background:none;border:0;padding:0;color:var(--mark);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .ph{aspect-ratio:3/2;background:var(--well);display:grid;place-items:center;overflow:hidden;max-width:100%;position:relative}
 .ph img{width:100%;height:100%;object-fit:contain;display:block}
@@ -342,7 +392,7 @@ body{margin:0}
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><h1>Last Shot Standing</h1><span class="count" id="count">0 frames</span></div>
+    <div class="brand"><button class="btn homebtn" id="homeBtn" hidden aria-label="Home" title="Home (⌘/Ctrl Shift H)"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button><h1>Last Shot Standing</h1><span class="count" id="count">0 frames</span></div>
     <div class="group">
       <label class="btn" for="pickDir">Import folder</label>
       <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
@@ -444,8 +494,30 @@ body{margin:0}
     <button class="btn" id="bSort">Sorting file</button>
     <button class="btn" id="bKeys">Settings</button>
     <div class="status"><span id="msg" class="hint">Press F to go back to rounds.</span><div class="prog" id="prog" hidden><i id="progI"></i></div></div>
+    <span class="ver" id="ver"></span>
   </footer>
 </div>
+
+<section class="home" id="home" hidden aria-label="Your culls">
+  <header class="hhead">
+    <div class="hbrand"><span class="hlogo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Last Shot Standing</div>
+    <button class="btn primary hnew" id="hNew"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New cull</button>
+  </header>
+  <main class="hmain">
+    <div class="htitle"><h2>Your culls</h2><span id="hCount"></span></div>
+    <div class="hgrid" id="hGrid"></div>
+    <div class="hempty" id="hEmpty" hidden>
+      <b id="hEmptyT">No culls yet</b>
+      <p id="hEmptyP">Choose a folder of photos, or drop one anywhere on this window. It shows up here as soon as you make your first keep or reject.</p>
+      <button class="btn primary hnew" id="hNew2">Choose a folder</button>
+    </div>
+    <section class="hdone" id="hDone" hidden>
+      <button class="hdtog" id="hDoneTog" aria-expanded="false" aria-controls="hDoneList"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><b>Completed</b><span id="hDoneN"></span></button>
+      <div id="hDoneList" hidden></div>
+    </section>
+  </main>
+  <footer class="hfoot"><span class="ver" id="hVer"></span><span>Only culls you’ve started show here</span></footer>
+</section>
 
 <div class="rounds" id="rounds">
   <div class="rtop">
@@ -678,7 +750,141 @@ function writeShoot(sync){
   const d=shootSaveData(); if(!d) return;
   const json=JSON.stringify(d);
   try{ sync?window.lss.saveSync(shootRootAbs,json):window.lss.save(shootRootAbs,json) }catch(e){}
+  if(!sync) syncProject();
 }
+/* ---------- projects: one per shoot folder you've started culling (desktop) ---------- */
+const HOME=!!(window.lss&&window.lss.projects);
+const APP_VERSION=(window.lss&&window.lss.version)||'1.0.8';
+$('#ver').textContent=`Version ${APP_VERSION}`; $('#hVer').textContent=`Last Shot Standing ${APP_VERSION}`;
+let homeOpen=false, coverFor='';
+function projectProgress(){
+  const started=(RD&&(RD.round>1||RD.dec.size>0))||items.some(it=>it.f||it.s);
+  if(!started) return null;
+  if(RD) return {round:RD.round,at:RD.card==='done'?RD.queue.length:RD.dec.size,of:RD.queue.length,done:RD.card==='done',frames:items.length};
+  const n=items.filter(it=>it.f).length;
+  return {round:1,at:n,of:items.length,done:false,frames:items.length};
+}
+async function makeCover(){
+  const pool3=[...items.filter(it=>it.f===1&&it.thumb),...items.filter(it=>it.f!==1&&it.f!==-1&&it.thumb)].slice(0,3);
+  if(!pool3.length) return null;
+  const W=320,H=150,c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d'); g.fillStyle='#1a1a1a'; g.fillRect(0,0,W,H);
+  const w=(W-4)/3;
+  for(let k=0;k<3;k++){
+    const it=pool3[k%pool3.length], im=new Image(); im.src=it.thumb;
+    try{ await im.decode() }catch(e){ continue }
+    const rot=((it.rot||0)%360+360)%360, side=rot===90||rot===270;
+    const iw=side?im.naturalHeight:im.naturalWidth, ih=side?im.naturalWidth:im.naturalHeight;
+    const sc=Math.max(w/iw,H/ih), x=k*(w+2);
+    g.save(); g.beginPath(); g.rect(x,0,w,H); g.clip();
+    g.translate(x+w/2,H/2); g.rotate(rot*Math.PI/180);
+    g.drawImage(im,-im.naturalWidth*sc/2,-im.naturalHeight*sc/2,im.naturalWidth*sc,im.naturalHeight*sc);
+    g.restore();
+  }
+  return c.toDataURL('image/jpeg',0.72);
+}
+let projBusy=Promise.resolve();
+function syncProject(extra){
+  if(!HOME||!shootRootAbs||sample) return projBusy;
+  const progress=projectProgress();
+  if(!progress&&!(extra&&extra.opened)) return projBusy;
+  const root=shootRootAbs;
+  projBusy=projBusy.then(async()=>{
+    const info={root,...(progress?{progress}:{}),...(extra||{})};
+    if(progress&&coverFor!==root){ const cv=await makeCover().catch(()=>null); if(cv){ info.cover=cv; coverFor=root; } }
+    if(!progress&&extra&&extra.opened){ return } /* not started yet: don't list it */
+    await window.lss.projectSave(info);
+  }).catch(()=>{});
+  return projBusy;
+}
+function relTime(t){
+  if(!t) return '';
+  const d=Date.now()-t, m=Math.round(d/60000), h=Math.round(d/3600000);
+  if(m<1) return 'just now'; if(m<60) return `${m} minute${m===1?'':'s'} ago`; if(h<24) return `${h} hour${h===1?'':'s'} ago`;
+  const days=Math.round(d/86400000); if(days===1) return 'yesterday'; if(days<7) return `${days} days ago`;
+  return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
+}
+const ICON_ARCH='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>';
+let homeList=[];
+function renderHome(list){
+  homeList=list;
+  const active=list.filter(p=>!p.archived).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const done=list.filter(p=>p.archived).sort((a,b)=>(b.finished||b.updated||0)-(a.finished||a.updated||0));
+  const going=active.filter(p=>!(p.progress&&p.progress.done)).length;
+  $('#hCount').textContent=active.length?`${going} in progress`:'';
+  $('#hGrid').innerHTML=active.map((p,i)=>{
+    const g=p.progress||{round:1,at:0,of:0};
+    const pct=g.done?100:(g.of?Math.round(g.at/g.of*100):0);
+    const where=p.missing?'Folder not found':g.done?`Done · round ${g.round} had no rejects`:`Round ${g.round} · frame ${(g.at||0).toLocaleString()} of ${(g.of||0).toLocaleString()}`;
+    const cover=p.cover?`<button class="pcover" data-open="${i}" style="background-image:url('${p.cover}')" aria-label="Open ${esc(p.name)}"></button>`:`<button class="pcover blank" data-open="${i}" aria-label="Open ${esc(p.name)}"><i></i><i></i><i></i></button>`;
+    const btn=p.missing?`<button class="btn" data-forget="${i}">Remove</button>`:g.done?`<button class="btn" data-arch="${i}">Move to Completed</button>`:`<button class="btn primary" data-open="${i}">Continue</button>`;
+    return `<div class="pcard${p.missing?' missing':''}">${cover}<button class="parch" data-arch="${i}" aria-label="Move ${esc(p.name)} to Completed" title="Move to Completed">${ICON_ARCH}</button>
+      <div class="pbody"><div><div class="pname">${esc(p.name)}</div><div class="ppath" title="${esc(p.root)}">${esc(p.root)}</div></div>
+      <div><div class="pline"><span>${where}</span><b>${pct}%</b></div><div class="pbar" role="progressbar" aria-label="${esc(p.name)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" style="margin-top:7px"><i style="width:${pct}%"></i></div></div>
+      <div class="pfoot"><span>${p.missing?'Plug in the drive or move it back':'Opened '+relTime(p.opened||p.updated)}</span>${btn}</div></div></div>`;
+  }).join('');
+  homeList._active=active; homeList._done=done;
+  const empty=!active.length;
+  $('#hEmpty').hidden=!empty;
+  $('#hEmptyT').textContent=done.length?'Nothing in progress':'No culls yet';
+  $('#hDone').hidden=!done.length;
+  $('#hDoneN').textContent=done.length;
+  $('#hDoneList').innerHTML=done.map((p,i)=>{
+    const g=p.progress||{};
+    const when=(p.finished?`Finished ${relTime(p.finished)}`:`Last opened ${relTime(p.opened||p.updated)}`)+(g.frames?` · ${g.frames.toLocaleString()} frames`:'');
+    return `<div class="drow"><span class="dthumb" aria-hidden="true"${p.cover?` style="background-image:url('${p.cover}')"`:''}></span><div class="dtext"><b>${esc(p.name)}</b><span>${p.missing?'Folder not found':when}</span></div>
+      ${p.missing?'':`<button class="btn" data-dopen="${i}">Open</button>`}<button class="btn" data-unarch="${i}">Move back</button></div>`;
+  }).join('');
+}
+async function showHome(){
+  if(!HOME) return;
+  if(saveT&&!sample&&items.length){ clearTimeout(saveT); saveT=0; persist(true); }
+  await syncProject();
+  let list=[]; try{ list=await window.lss.projects() }catch(e){}
+  renderHome(list);
+  $('#home').hidden=false; homeOpen=true;
+  const f=$('#home .pcover')||$('#hNew'); if(f) f.focus({preventScroll:true});
+}
+function hideHome(){ $('#home').hidden=true; homeOpen=false; }
+async function openProject(p){
+  if(!p) return;
+  if(shootRootAbs&&p.root===shootRootAbs&&items.length&&!sample){ hideHome(); window.lss.projectSave({root:p.root,opened:true}); return }
+  let r=null; try{ r=await window.lss.openShoot(p.root) }catch(e){}
+  if(!r||!r.files){ toast('Can’t find that folder. Plug in the drive, or move it back.'); showHome(); return }
+  if(!r.files.length){ toast('No photos left in that folder'); return }
+  hideHome();
+  try{ await window.lss.projectSave({root:p.root,opened:true}) }catch(e){}
+  addFiles(r.files.map(f=>new DiskFile(f,r.name)));
+}
+async function archiveProject(p,on){
+  if(!p) return;
+  try{ await window.lss.projectArchive(p.root,on) }catch(e){}
+  let list=[]; try{ list=await window.lss.projects() }catch(e){}
+  renderHome(list);
+  if(on){ toast(`Moved ${p.name} to Completed`); }
+}
+$('#hGrid').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const a=homeList._active||[];
+  if(b.dataset.open!=null) openProject(a[+b.dataset.open]);
+  else if(b.dataset.arch!=null) archiveProject(a[+b.dataset.arch],true);
+  else if(b.dataset.forget!=null){ const p=a[+b.dataset.forget]; window.lss.projectForget(p.root).then(()=>window.lss.projects()).then(renderHome); }
+});
+$('#hDoneList').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=homeList._done||[];
+  if(b.dataset.dopen!=null) openProject(d[+b.dataset.dopen]);
+  else if(b.dataset.unarch!=null) archiveProject(d[+b.dataset.unarch],false);
+});
+$('#hDoneTog').onclick=()=>{ const t=$('#hDoneTog'), open=t.getAttribute('aria-expanded')!=='true'; t.setAttribute('aria-expanded',open); $('#hDoneList').hidden=!open; };
+$('#hNew').onclick=$('#hNew2').onclick=()=>$('#pickDir').click();
+$('#homeBtn').onclick=()=>showHome();
+if(HOME) $('#homeBtn').hidden=false;
+addEventListener('keydown',e=>{
+  if(HOME&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='h'){ e.preventDefault(); e.stopImmediatePropagation(); if(!homeOpen) showHome(); return }
+  if(homeOpen){
+    if(e.key==='Escape'&&items.length&&!sample){ e.preventDefault(); hideHome(); }
+    e.stopImmediatePropagation();
+  }
+},true);
 addEventListener('beforeunload',()=>{ if(saveT){ clearTimeout(saveT); saveT=0; } try{ for(const it of items){ if(it.sample) continue; if(it.f||it.s||it.userRot) saved[it.key]={f:it.f,s:it.s,r:it.userRot||0}; else delete saved[it.key]; } localStorage.setItem(SKEY,JSON.stringify(saved)); saveSession(); }catch(e){} writeShoot(true); });
 async function restoreShootSave(){
   if(!window.lss||!window.lss.remember) return false;
@@ -795,6 +1001,7 @@ function clearShoot(){
 }
 async function addFiles(files,opts){
   const append=!!(opts&&opts.append);
+  if(homeOpen) hideHome();
   files=files.filter(f=>{const e=extOf(f.name);const rel=f.webkitRelativePath||f._rel||'';return (RAW.has(e)||IMG.has(e))&&!f.name.startsWith('._')&&!/(^|\/)_Rejects\//.test(rel)});
   if(!files.length){toast('No RAW or JPG files found there');return}
   if(sample){ items=[]; sample=false; $('#banner').hidden=true; }
@@ -1889,12 +2096,7 @@ async function loadSample(){
   startRounds();
 }
 (async()=>{
-  if(window.lss&&window.lss.lastShoot){
-    try{
-      const last=await window.lss.lastShoot();
-      if(last&&last.files&&last.files.length){ addFiles(last.files.map(f=>new DiskFile(f,last.name))); return; }
-    }catch(e){}
-  }
+  if(HOME){ rEl.hidden=true; await showHome(); return; }
   loadSample();
 })();
 })();
